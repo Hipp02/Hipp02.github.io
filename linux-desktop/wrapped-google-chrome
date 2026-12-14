@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
 set -e
 
-binary=/usr/bin/google-chrome-stable
+if [[ -x /usr/bin/google-chrome-stable ]]; then
+  binary=/usr/bin/google-chrome-stable
+elif [[ -x /usr/bin/chromium ]]; then
+  binary=/usr/bin/chromium
+else
+  echo "No Chromium browser is installed." >&2
+  exit 1
+fi
 if grep -q 'Seccomp:.0' /proc/1/status; then
   exec "$binary" --password-store=basic "$@"
 fi

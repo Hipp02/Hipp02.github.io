@@ -13,5 +13,5 @@
     }
   },
   "postCreateCommand": "npm install",
-  "postStartCommand": "bash -lc 'cd /workspaces/sand && node start-background.js'"
+  "postStartCommand": "npm run codespaces:start"
 }

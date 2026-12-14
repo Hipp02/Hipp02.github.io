@@ -1,33 +1,15 @@
 const http = require('node:http')
-const fs = require('node:fs')
-const path = require('node:path')
 
 const port = Number(process.env.PORT || process.env.BROWSER_PORT || 3000)
 const desktopProxyPort = 3010
 const host = process.env.HOST || (process.env.CODESPACES === 'true' ? '0.0.0.0' : '127.0.0.1')
-const files = new Map([
-  ['/', ['index.html', 'text/html; charset=utf-8']],
-  ['/desktop.js', ['desktop.js', 'text/javascript; charset=utf-8']],
-  ['/styles.css', ['styles.css', 'text/css; charset=utf-8']]
-])
-const webRoot = path.join(__dirname, 'web')
-
-function getDesktopUrl() {
-  return '/linux/'
-}
-
-function getDesktopPath(requestUrl) {
-  const { pathname, search } = new URL(requestUrl, 'http://localhost')
-  const path = pathname.replace(/^\/linux(?=\/|$)/, '') || '/'
-  return `${path}${search}`
-}
 
 function proxyDesktopRequest(request, response) {
   const upstream = http.request({
     hostname: '127.0.0.1',
     port: desktopProxyPort,
     method: request.method,
-    path: getDesktopPath(request.url),
+    path: request.url,
     headers: request.headers
   }, (upstreamResponse) => {
     response.writeHead(upstreamResponse.statusCode || 502, upstreamResponse.headers)
@@ -47,7 +29,7 @@ function proxyDesktopUpgrade(request, socket, head) {
     hostname: '127.0.0.1',
     port: desktopProxyPort,
     method: request.method,
-    path: getDesktopPath(request.url),
+    path: request.url,
     headers: request.headers
   })
 
@@ -76,59 +58,10 @@ function proxyDesktopUpgrade(request, socket, head) {
 }
 
 const server = http.createServer((request, response) => {
-  const pathname = new URL(request.url, 'http://localhost').pathname
-  if (pathname === '/linux' || pathname.startsWith('/linux/')) {
-    proxyDesktopRequest(request, response)
-    return
-  }
-  if (pathname === '/desktop-config.json' && request.method === 'GET') {
-    let desktopUrl
-    try {
-      desktopUrl = getDesktopUrl()
-    } catch (error) {
-      response.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' })
-      response.end(JSON.stringify({ error: error.message }))
-      return
-    }
-    response.writeHead(200, {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff'
-    })
-    response.end(JSON.stringify({ url: desktopUrl }))
-    return
-  }
-
-  const resource = files.get(pathname)
-  if (!resource || !['GET', 'HEAD'].includes(request.method)) {
-    response.writeHead(resource ? 405 : 404, { Allow: 'GET, HEAD' })
-    response.end()
-    return
-  }
-
-  const [fileName, contentType] = resource
-  response.writeHead(200, {
-    'Content-Type': contentType,
-    'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src https: http:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=(), screen-wake-lock=()',
-    'Referrer-Policy': 'no-referrer',
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-    'Cache-Control': 'no-store'
-  })
-
-  if (request.method === 'HEAD') {
-    response.end()
-    return
-  }
-  fs.createReadStream(path.join(webRoot, fileName)).pipe(response)
+  proxyDesktopRequest(request, response)
 })
 server.on('upgrade', (request, socket, head) => {
-  if (new URL(request.url, 'http://localhost').pathname.startsWith('/linux/')) {
-    proxyDesktopUpgrade(request, socket, head)
-    return
-  }
-  socket.destroy()
+  proxyDesktopUpgrade(request, socket, head)
 })
 
 server.listen(port, host, () => {

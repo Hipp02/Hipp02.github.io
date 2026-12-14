@@ -163,7 +163,7 @@ function createWindow() {
     contents.on(eventName, sendBrowserState)
   }
 
-  mainWindow.loadFile(path.join(__dirname, 'index.html'))
+  mainWindow.loadFile(path.join(__dirname, 'electron.html'))
   contents.loadURL('https://duckduckgo.com')
 }
 

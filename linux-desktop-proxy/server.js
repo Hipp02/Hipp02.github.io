@@ -41,6 +41,7 @@ function proxyRequest(request, response) {
     path: request.url,
     headers: {
       ...request.headers,
+      host: `${webtopHost}:${webtopPort}`,
       'x-forwarded-host': request.headers.host,
       'x-forwarded-proto': codespaces ? 'https' : 'http'
     }
@@ -71,6 +72,7 @@ server.on('upgrade', (request, socket, head) => {
     path: request.url,
     headers: {
       ...request.headers,
+      host: `${webtopHost}:${webtopPort}`,
       'x-forwarded-host': request.headers.host,
       'x-forwarded-proto': codespaces ? 'https' : 'http'
     }

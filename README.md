@@ -1,24 +1,23 @@
 # Sand Desktop
 
-Sand opens straight into a full-screen Linux desktop streamed from its own Docker container inside the Codespace. There is no extra Sand launcher or app window around it. The desktop includes Chromium, Mousepad, a terminal, a file manager, and common developer tools.
+Sand runs a real Linux XFCE desktop with Chromium inside a Docker container. Selkies streams that desktop to the browser; it is a remote desktop client, not an embedded website pretending to be an operating system. Chromium starts automatically in the desktop.
 
 ## Run
 
-In Codespaces, Sand starts automatically on port `3001`. Open the HTTPS URL for port `3001` in the Codespaces Ports tab, or use `https://${CODESPACE_NAME}-3001.${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}/`. Keep that forwarded port **Private**. The Linux desktop stream is proxied through the same private Sand site connection. Sand starts the desktop container through Docker Compose.
-
-For local development, Docker and Docker Compose are required. Run:
+For local use, Docker is required. Run:
 
 ```sh
 npm start
 ```
 
-Then visit `http://127.0.0.1:3001`. Sand binds to loopback outside Codespaces. The full Linux desktop loads directly in the page.
+Then visit `http://127.0.0.1:3001`. The site proxies Selkies directly, so the desktop is the page itself rather than an iframe inside a separate browser UI. Sand uses loopback networking outside Codespaces, so the desktop link is local and does not depend on hosted Codespaces billing.
+
+GitHub Pages is static hosting and cannot run Docker or a Linux desktop. Its homepage is a launcher to `http://127.0.0.1:3001/`; start Sand locally with `npm start` before using it. The live desktop runs on your computer and does not require cloud hosting. It can also run in a Codespace on port `3001`; keep that forwarded port **Private**. Docker Compose is preferred when installed; Sand also supports standard Docker without the Compose plugin.
 
 ## Linux Desktop
 
-- The Linux desktop uses XFCE and includes Google Chrome Stable, Chromium, Mousepad (a simple text editor), Git, Node.js/npm, Python, build tools, curl, jq, ripgrep, and archive utilities.
-- Launch Google Chrome from its **Google Chrome** desktop icon or the Applications menu; Chromium is also available in the Applications menu. Chrome is installed in the desktop image, and its desktop icon is restored automatically on every container start. Use a browser to download software; for packages in Ubuntu's repositories, open the desktop Terminal and run `sudo apt update` followed by `sudo apt install <package>`. Install software only from sources you trust.
-- On x86-64, Wine is installed for compatible Windows programs. In the Terminal, run `wine ~/Downloads/installer.exe` to try an installer. Compatibility varies; Wine is not Windows, and some programs will not run.
+- The Linux desktop uses XFCE and includes Chromium, Mousepad (a simple text editor), Git, Node.js/npm, Python, build tools, curl, jq, ripgrep, and archive utilities.
+- Chromium opens automatically. Use it to download software; for packages in Ubuntu's repositories, open the desktop Terminal and run `sudo apt update` followed by `sudo apt install <package>`. Install software only from sources you trust.
 - Desktop settings, browser profiles, and files under `/config` (including Desktop, Documents, and Downloads) persist in the Docker Compose `linux-desktop-config` volume across desktop container restarts and recreations. The volume is separate from the Git workspace and is retained only while the Codespace's Docker storage is retained; back up important files before deleting the Codespace or its Docker volumes.
 - To reduce streaming load and input lag, the remote desktop starts at 30 FPS without reducing its resolution. In the desktop's Selkies settings, adjust Frames per second from 15 to 60 to suit your connection. Higher frame rates use more CPU and bandwidth; network latency in the Codespaces tunnel cannot be eliminated by this setting.
 - Sand's previous web-only Browser, Files, Notes, and launcher are no longer part of the page; use the Linux desktop's own applications instead.

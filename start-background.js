@@ -33,7 +33,9 @@ function checkDesktop() {
       response.setEncoding('utf8')
       response.on('data', (chunk) => { body += chunk })
       response.on('end', () => resolve(
-        response.statusCode === 200 && body.includes('<title>Sand Linux Desktop</title>')
+        response.statusCode === 200 &&
+        response.headers['content-type']?.includes('text/html') &&
+        /selkies|webtop/i.test(body)
       ))
     })
     request.setTimeout(1500, () => request.destroy())
