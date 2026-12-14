@@ -12,7 +12,7 @@ npm start
 
 Then visit `http://127.0.0.1:3001`. The site proxies Selkies directly, so the desktop is the page itself rather than an iframe inside a separate browser UI. Sand uses loopback networking outside Codespaces, so the desktop link is local and does not depend on hosted Codespaces billing.
 
-GitHub Pages is static hosting and cannot run Docker, Windows, Linux, or a separate Chromium process. The published homepage is a no-setup search/address start page: it uses the visitor's existing browser and opens searches or websites in new tabs. This is convenient, but it does not isolate browsing from that browser or provide a separate OS.
+GitHub Pages is static hosting and cannot run Docker or a Linux desktop. The Pages homepage is a connection page: enter the HTTPS address of the server running Sand, or `http://127.0.0.1:3001/` for a local instance. It remembers the address in your browser and opens the live Selkies desktop directly. Remote servers require HTTPS and prompt for the configured username and password.
 
 ### Always-on Linux server
 
@@ -34,7 +34,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable --now sand
 ```
 
-Set a unique username and a `SAND_PASSWORD` of at least 16 characters in `/etc/sand/sand.env`; do not commit that file. Install Caddy, replace `desktop.example.com` in `deploy/Caddyfile.example` with a DNS name pointing to your server, then install that Caddyfile at `/etc/caddy/Caddyfile` and reload Caddy. It obtains TLS and proxies the WebSocket stream. Do not expose port `3001` or `3010` directly to the internet. Once deployed, open the server's HTTPS address directly for the separate streamed desktop. If this repository is installed somewhere other than `/opt/sand`, update `WorkingDirectory` in the systemd unit before installing it.
+Set a unique username and a `SAND_PASSWORD` of at least 16 characters in `/etc/sand/sand.env`; do not commit that file. Install Caddy, replace `desktop.example.com` in `deploy/Caddyfile.example` with a DNS name pointing to your server, then install that Caddyfile at `/etc/caddy/Caddyfile` and reload Caddy. It obtains TLS and proxies the WebSocket stream. Do not expose port `3001` or `3010` directly to the internet. Enter the final HTTPS server URL on the Pages connection page to use it. If this repository is installed somewhere other than `/opt/sand`, update `WorkingDirectory` in the systemd unit before installing it.
 
 Remote binding requires both `SAND_USERNAME` and `SAND_PASSWORD`; the server refuses to listen publicly without them. The same login protects the desktop page and its WebSocket stream. For Codespaces, store both values as Codespaces secrets and keep the forwarded port private.
 

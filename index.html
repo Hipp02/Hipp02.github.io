@@ -3,8 +3,8 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="A simple browser start page for Sand.">
-    <title>Sand Start</title>
+    <meta name="description" content="Connect to your Sand Linux desktop server.">
+    <title>Sand Desktop</title>
     <style>
       :root {
         color-scheme: dark;
@@ -59,64 +59,47 @@
   </head>
   <body>
     <main>
-      <p class="eyebrow">SAND START</p>
-      <h1>Where to?</h1>
-      <p>Search the web or enter a website. It opens in a new tab in your regular browser.</p>
-      <form id="browse-form" action="https://duckduckgo.com/" method="get" target="_blank" rel="noopener">
-        <label for="destination">Search or enter a website</label>
-        <input id="destination" name="q" type="text" placeholder="Search or enter a website" autocomplete="off" spellcheck="false" required>
-        <button class="launch" type="submit">Go</button>
+      <p class="eyebrow">SAND DESKTOP</p>
+      <h1>Connect to your Linux desktop.</h1>
+      <p>Enter the HTTPS address of the computer running Sand. You’ll be asked to sign in, then Selkies opens the live Linux desktop with Chromium.</p>
+      <form id="connect-form">
+        <label for="server-address">Desktop server address</label>
+        <input id="server-address" type="url" placeholder="https://desktop.example.com" autocomplete="url" required>
+        <button class="launch" type="submit">Connect</button>
       </form>
-      <p class="note">This uses your browser to open websites normally. It does not create a separate Windows or Chrome session.</p>
+      <p class="note">GitHub Pages is static; it cannot start a Linux server. The server must already be running. For local use, enter <code>http://127.0.0.1:3001/</code>.</p>
     </main>
     <script>
-      const form = document.querySelector('#browse-form')
-      const destination = document.querySelector('#destination')
+      const form = document.querySelector('#connect-form')
+      const address = document.querySelector('#server-address')
+      address.value = localStorage.getItem('sand-server-address') || ''
 
       form.addEventListener('submit', (event) => {
-        const value = destination.value.trim()
-        const hasUnsupportedScheme = /^[a-z][a-z0-9+.-]*:/i.test(value) &&
-          !/^https?:\/\//i.test(value) &&
-          !/^localhost:\d+/i.test(value)
-
-        if (hasUnsupportedScheme) {
-          event.preventDefault()
-          destination.setCustomValidity('Only HTTP and HTTPS websites can be opened.')
-          destination.reportValidity()
-          return
-        }
-
-        const looksLikeAddress = !/\s/.test(value) &&
-          (value.includes('.') || /^localhost(?::\d+)?(?:\/|$)/i.test(value) || /^https?:\/\//i.test(value))
-        if (!looksLikeAddress) {
-          form.action = 'https://duckduckgo.com/'
-          destination.name = 'q'
-          return
-        }
-
+        event.preventDefault()
         let target
         try {
-          target = new URL(/^https?:\/\//i.test(value) ? value : `https://${value}`)
+          target = new URL(address.value.trim())
         } catch {
-          event.preventDefault()
-          destination.setCustomValidity('Enter a valid website address or search term.')
-          destination.reportValidity()
+          address.setCustomValidity('Enter a complete server URL, including https://.')
+          address.reportValidity()
           return
         }
 
-        if (!['http:', 'https:'].includes(target.protocol) || target.username || target.password) {
-          event.preventDefault()
-          destination.setCustomValidity('Enter an HTTP or HTTPS website without login details.')
-          destination.reportValidity()
+        const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)
+        if (!['http:', 'https:'].includes(target.protocol) ||
+            target.username || target.password || target.search || target.hash ||
+            (target.protocol !== 'https:' && !localHost)) {
+          address.setCustomValidity('Use HTTPS for remote servers. HTTP is allowed only for localhost.')
+          address.reportValidity()
           return
         }
 
-        destination.setCustomValidity('')
-        destination.removeAttribute('name')
-        form.action = target.href
+        address.setCustomValidity('')
+        localStorage.setItem('sand-server-address', target.origin)
+        window.location.assign(target.origin + '/')
       })
 
-      destination.addEventListener('input', () => destination.setCustomValidity(''))
+      address.addEventListener('input', () => address.setCustomValidity(''))
     </script>
   </body>
 </html>
