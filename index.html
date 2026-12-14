@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Launch your local Linux desktop streamed with Selkies.">
+    <meta name="description" content="Connect to your Sand Linux desktop server.">
     <title>Sand Desktop</title>
     <style>
       :root {
@@ -28,15 +28,29 @@
       .eyebrow { color: #9ab8e8; font-size: .8rem; letter-spacing: .14em; }
       h1 { margin: 8px 0; font-size: clamp(2.2rem, 8vw, 4rem); }
       p { line-height: 1.6; color: #bac6d8; }
+      form { display: grid; gap: 10px; margin-top: 24px; }
+      label { font-size: .92rem; font-weight: 650; }
+      input {
+        width: 100%;
+        padding: 13px 14px;
+        border: 1px solid #53647b;
+        border-radius: 8px;
+        color: #eef2f8;
+        background: #171f2b;
+        font: inherit;
+      }
+      input:focus-visible { outline: 2px solid #a9c8ff; outline-offset: 2px; }
       .launch {
         display: inline-block;
         margin: 18px 0;
         padding: 14px 20px;
         border-radius: 8px;
+        border: 0;
         color: #10151d;
         background: #a9c8ff;
+        font: inherit;
         font-weight: 700;
-        text-decoration: none;
+        cursor: pointer;
       }
       .launch:hover { background: #c3d8ff; }
       code { color: #e2ecff; }
@@ -46,11 +60,46 @@
   <body>
     <main>
       <p class="eyebrow">SAND DESKTOP</p>
-      <h1>Your Linux desktop, locally.</h1>
-      <p>This page is static GitHub Pages. It cannot run Linux itself. Start Sand on your own computer, then open its Selkies desktop here.</p>
-      <a class="launch" href="http://127.0.0.1:3001/">Open local Linux desktop</a>
-      <p>To start it, clone this repository, make sure Docker is running, and run <code>npm start</code> from the project folder. Chromium launches automatically inside XFCE.</p>
-      <p class="note">The desktop runs on your computer; no cloud VM or Codespaces session is required. If the link cannot connect, Sand is not running on this computer yet.</p>
+      <h1>Connect to your Linux desktop.</h1>
+      <p>Enter the HTTPS address of the computer running Sand. You’ll be asked to sign in, then Selkies opens the live Linux desktop with Chromium.</p>
+      <form id="connect-form">
+        <label for="server-address">Desktop server address</label>
+        <input id="server-address" type="url" placeholder="https://desktop.example.com" autocomplete="url" required>
+        <button class="launch" type="submit">Connect</button>
+      </form>
+      <p class="note">GitHub Pages is static; it cannot start a Linux server. The server must already be running. For local use, enter <code>http://127.0.0.1:3001/</code>.</p>
     </main>
+    <script>
+      const form = document.querySelector('#connect-form')
+      const address = document.querySelector('#server-address')
+      address.value = localStorage.getItem('sand-server-address') || ''
+
+      form.addEventListener('submit', (event) => {
+        event.preventDefault()
+        let target
+        try {
+          target = new URL(address.value.trim())
+        } catch {
+          address.setCustomValidity('Enter a complete server URL, including https://.')
+          address.reportValidity()
+          return
+        }
+
+        const localHost = ['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)
+        if (!['http:', 'https:'].includes(target.protocol) ||
+            target.username || target.password || target.search || target.hash ||
+            (target.protocol !== 'https:' && !localHost)) {
+          address.setCustomValidity('Use HTTPS for remote servers. HTTP is allowed only for localhost.')
+          address.reportValidity()
+          return
+        }
+
+        address.setCustomValidity('')
+        localStorage.setItem('sand-server-address', target.origin)
+        window.location.assign(target.origin + '/')
+      })
+
+      address.addEventListener('input', () => address.setCustomValidity(''))
+    </script>
   </body>
 </html>

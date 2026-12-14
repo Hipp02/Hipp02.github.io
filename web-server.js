@@ -1,16 +1,89 @@
 const http = require('node:http')
+const { timingSafeEqual } = require('node:crypto')
 
 const port = Number(process.env.PORT || process.env.BROWSER_PORT || 3000)
 const desktopProxyPort = 3010
 const host = process.env.HOST || (process.env.CODESPACES === 'true' ? '0.0.0.0' : '127.0.0.1')
+const username = process.env.SAND_USERNAME || ''
+const password = process.env.SAND_PASSWORD || ''
+const requireAuth = process.env.SAND_REQUIRE_AUTH === 'true'
+
+if (Boolean(username) !== Boolean(password) || username.includes(':')) {
+  throw new Error('Set both SAND_USERNAME and SAND_PASSWORD; the username must not contain a colon.')
+}
+
+if (requireAuth && !username) {
+  throw new Error('Sand authentication is required. Set SAND_USERNAME and SAND_PASSWORD.')
+}
+
+const exposed = requireAuth || !['127.0.0.1', '::1', 'localhost'].includes(host)
+if (!username && exposed) {
+  throw new Error('Refusing to expose Sand without authentication. Set SAND_USERNAME and SAND_PASSWORD.')
+}
+if (exposed && password.length < 16) {
+  throw new Error('SAND_PASSWORD must be at least 16 characters for remote access.')
+}
+
+function safeEqual(left, right) {
+  const leftBuffer = Buffer.from(left)
+  const rightBuffer = Buffer.from(right)
+  return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer)
+}
+
+function isAuthorized(request) {
+  if (!username) return true
+
+  const match = /^Basic ([A-Za-z0-9+/]+={0,2})$/.exec(request.headers.authorization || '')
+  if (!match) return false
+
+  const decoded = Buffer.from(match[1], 'base64').toString('utf8')
+  const separator = decoded.indexOf(':')
+  if (separator < 0) return false
+  return safeEqual(decoded.slice(0, separator), username) &&
+    safeEqual(decoded.slice(separator + 1), password)
+}
+
+function hasTrustedOrigin(request) {
+  const origin = request.headers.origin
+  if (!origin) return request.headers.upgrade?.toLowerCase() !== 'websocket'
+
+  try {
+    const parsedOrigin = new URL(origin)
+    const forwardedProtocol = request.headers['x-forwarded-proto']?.split(',')[0]
+    const requestProtocol = forwardedProtocol || (request.socket.encrypted ? 'https' : 'http')
+    return parsedOrigin.host === request.headers.host &&
+      parsedOrigin.protocol === `${requestProtocol}:`
+  } catch {
+    return false
+  }
+}
+
+function rejectUnauthorized(response) {
+  response.writeHead(401, {
+    'WWW-Authenticate': 'Basic realm="Sand Desktop", charset="UTF-8"',
+    'Cache-Control': 'no-store',
+    'Content-Type': 'text/plain; charset=utf-8'
+  })
+  response.end('Authentication required.')
+}
+
+function rejectForbidden(response) {
+  response.writeHead(403, {
+    'Cache-Control': 'no-store',
+    'Content-Type': 'text/plain; charset=utf-8'
+  })
+  response.end('Cross-origin access is not allowed.')
+}
 
 function proxyDesktopRequest(request, response) {
+  const headers = { ...request.headers }
+  delete headers.authorization
   const upstream = http.request({
     hostname: '127.0.0.1',
     port: desktopProxyPort,
     method: request.method,
     path: request.url,
-    headers: request.headers
+    headers
   }, (upstreamResponse) => {
     response.writeHead(upstreamResponse.statusCode || 502, upstreamResponse.headers)
     upstreamResponse.pipe(response)
@@ -25,12 +98,14 @@ function proxyDesktopRequest(request, response) {
 }
 
 function proxyDesktopUpgrade(request, socket, head) {
+  const headers = { ...request.headers }
+  delete headers.authorization
   const upstream = http.request({
     hostname: '127.0.0.1',
     port: desktopProxyPort,
     method: request.method,
     path: request.url,
-    headers: request.headers
+    headers
   })
 
   upstream.on('upgrade', (response, upstreamSocket, upstreamHead) => {
@@ -58,9 +133,29 @@ function proxyDesktopUpgrade(request, socket, head) {
 }
 
 const server = http.createServer((request, response) => {
+  if (!hasTrustedOrigin(request)) {
+    rejectForbidden(response)
+    return
+  }
+  if (!isAuthorized(request)) {
+    rejectUnauthorized(response)
+    return
+  }
   proxyDesktopRequest(request, response)
 })
 server.on('upgrade', (request, socket, head) => {
+  if (!hasTrustedOrigin(request)) {
+    socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
+    return
+  }
+  if (!isAuthorized(request)) {
+    socket.end(
+      'HTTP/1.1 401 Unauthorized\r\n' +
+      'WWW-Authenticate: Basic realm="Sand Desktop", charset="UTF-8"\r\n' +
+      'Connection: close\r\n\r\n'
+    )
+    return
+  }
   proxyDesktopUpgrade(request, socket, head)
 })
 

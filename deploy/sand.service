@@ -1,0 +1,23 @@
+[Unit]
+Description=Sand Linux desktop and Selkies stream
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=sand
+Group=sand
+SupplementaryGroups=docker
+WorkingDirectory=/opt/sand
+EnvironmentFile=/etc/sand/sand.env
+Environment=SAND_REQUIRE_AUTH=true
+ExecStart=/usr/bin/env npm start
+Restart=on-failure
+RestartSec=30
+TimeoutStartSec=0
+
+[Install]
+WantedBy=multi-user.target

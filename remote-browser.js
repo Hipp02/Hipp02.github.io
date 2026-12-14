@@ -1,6 +1,12 @@
 process.env.PORT = process.env.BROWSER_PORT || '3001'
 process.env.SAND_PORT = process.env.PORT
-require('./linux-desktop-runtime').ensureLinuxDesktop().catch((error) => {
+
+async function start() {
+  await require('./linux-desktop-runtime').ensureLinuxDesktop()
+  require('./web-server')
+}
+
+start().catch((error) => {
   console.error(error.message)
+  process.exitCode = 1
 })
-require('./web-server')
